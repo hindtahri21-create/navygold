@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NAVY GOLD">
+<meta name="theme-color" content="#050913">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<title>NAVY GOLD</title>
+<style>
+  :root { --gold: #f2c14e; --gold2: #ffe39a; --bg: #050913; --muted: #93a0bb; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: #eef2fb; font-family: -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; overflow: hidden; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); opacity: 0; transition: opacity .5s; }
+  iframe.on { opacity: 1; }
+  #screen { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 32px;
+    background: radial-gradient(600px 400px at 50% 30%, rgba(242,193,78,.14), transparent 70%), var(--bg); transition: opacity .5s; }
+  #screen.hide { opacity: 0; pointer-events: none; }
+  .logo { width: 92px; height: 92px; margin: 0 auto 22px; border-radius: 26px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #fff3c4, #f2c14e 40%, #c8932a); color: #1a1200; font: 900 34px/1 -apple-system, system-ui;
+    box-shadow: 0 16px 50px rgba(242,193,78,.35); animation: bob 2.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-6px); } }
+  h1 { font-size: 22px; letter-spacing: .22em; font-weight: 900; }
+  h1 b { background: linear-gradient(135deg, #fff3c4, #f2c14e, #c8932a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p { color: var(--muted); margin-top: 12px; font-size: 15px; line-height: 1.5; max-width: 320px; }
+  .dots::after { content: ""; animation: dots 1.4s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  button, input { font: 600 15px -apple-system, system-ui; }
+  button { margin-top: 20px; padding: 12px 22px; border-radius: 14px; border: 0; color: #1a1200;
+    background: linear-gradient(135deg, #fff3c4, #f2c14e 50%, #c8932a); }
+  input { margin-top: 18px; width: 100%; max-width: 320px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15);
+    background: rgba(255,255,255,.06); color: #fff; }
+  #reload { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 5; width: 44px; height: 44px; margin: 0;
+    padding: 0; border-radius: 50%; font-size: 20px; opacity: .35; display: none; }
+  #reload.on { display: block; }
+</style>
+</head>
+<body>
+<div id="screen">
+  <div>
+    <div class="logo">NG</div>
+    <h1>NAVY <b>GOLD</b></h1>
+    <p id="msg"><span class="dots">Connecting to your bot</span></p>
+    <div id="extra"></div>
+  </div>
+</div>
+<iframe id="dash" title="NAVY GOLD dashboard" allow="autoplay"></iframe>
+<button id="reload" aria-label="Reload">↻</button>
+<script>
+/* The phone app finds the newest dashboard link by itself.
+   The bot posts each new link to a PRIVATE ntfy topic (<your topic>-link). Your topic is only in this page's #,
+   which never leaves your phone. Only https://xxxx.trycloudflare.com links are accepted. */
+const NTFY = "https://ntfy.sh";
+const OK_LINK = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/;
+const $ = (id) => document.getElementById(id);
+
+function topic() {
+  const h = new URLSearchParams(location.hash.slice(1)).get("t");
+  try { if (h) localStorage.setItem("ngTopic", h); return h || localStorage.getItem("ngTopic"); } catch (e) { return h; }
+}
+function say(html, extra) { $("msg").innerHTML = html; $("extra").innerHTML = extra || ""; $("screen").classList.remove("hide"); }
+
+async function latestLink(t) {
+  const r = await fetch(`${NTFY}/${encodeURIComponent(t)}-link/json?poll=1&since=24h`, { cache: "no-store" });
+  if (!r.ok) throw new Error("ntfy " + r.status);
+  const lines = (await r.text()).trim().split("\n").filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    try { const m = JSON.parse(lines[i]); const u = (m.message || "").trim(); if (m.event === "message" && OK_LINK.test(u)) return u.replace(/\/$/, ""); } catch (e) { /* skip */ }
+  }
+  return null;
+}
+async function alive(u) {
+  try { await fetch(u + "/api/state?ping=" + Date.now(), { mode: "no-cors", cache: "no-store" }); return true; } catch (e) { return false; }
+}
+async function start() {
+  const t = topic();
+  if (!t) {
+    say("Paste your private ntfy topic (it starts with <b>navygold-</b>).",
+      `<input id="tp" placeholder="navygold-..." autocapitalize="off" autocorrect="off"><br><button id="go">Save</button>`);
+    $("go").onclick = () => { const v = $("tp").value.trim(); if (/^navygold-[a-z0-9]+$/.test(v)) { location.hash = "t=" + v; start(); } };
+    return;
+  }
+  say(`<span class="dots">Connecting to your bot</span>`);
+  let link = null;
+  try { link = await latestLink(t); } catch (e) { /* offline or blocked */ }
+  if (!link) { try { link = localStorage.getItem("ngLink"); } catch (e) { /* ignore */ } }
+  if (!link) {
+    say("No link from your bot yet.<br>Is NAVY GOLD running on the PC?", `<button id="retry">Try again</button>`);
+    $("retry").onclick = start; return;
+  }
+  if (!(await alive(link))) {
+    say("Your bot is <b>offline</b> or restarting.<br>A restart gives a new link: wait 30 seconds.", `<button id="retry">Try again</button>`);
+    $("retry").onclick = start; setTimeout(start, 30000); return;
+  }
+  try { localStorage.setItem("ngLink", link); } catch (e) { /* ignore */ }
+  const f = $("dash");
+  if (f.dataset.src !== link) { f.dataset.src = link; f.src = link + "/"; }
+  f.onload = () => { f.classList.add("on"); $("screen").classList.add("hide"); $("reload").classList.add("on"); };
+}
+$("reload").onclick = () => { const f = $("dash"); f.classList.remove("on"); f.dataset.src = ""; start(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) latestLink(topic() || "").then((u) => { if (u && u !== $("dash").dataset.src) start(); }).catch(() => {}); });
+start();
+</script>
+</body>
+</html>
