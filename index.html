@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <title>NAVY GOLD</title>
-<style>
+<style>html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;overflow:hidden}
   :root { --gold: #f2c14e; --gold2: #ffe39a; --bg: #050913; --muted: #93a0bb; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: var(--bg); color: #eef2fb; font-family: -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; overflow: hidden; }
@@ -39,6 +39,7 @@
     padding: 0; border-radius: 50%; font-size: 20px; opacity: .35; display: none; }
   #reload.on { display: block; }
 </style>
+<script>["gesturestart","gesturechange","gestureend"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});var _lt=0;document.addEventListener("touchend",function(e){var n=Date.now();if(n-_lt<300&&!(e.target.closest&&e.target.closest("input,textarea,select")))e.preventDefault();_lt=n},{passive:false});</script>
 </head>
 <body>
 <div id="screen">
