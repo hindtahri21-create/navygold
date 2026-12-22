@@ -99,9 +99,15 @@ async function start() {
   }
   try { localStorage.setItem("ngLink", link); } catch (e) { /* ignore */ }
   const f = $("dash");
-  if (f.dataset.src !== link) { f.dataset.src = link; f.src = link + "/"; }
+  let tok = null; try { tok = localStorage.getItem("ngTok"); } catch (e) { /* ignore */ }
+  if (f.dataset.src !== link) { f.dataset.src = link; f.src = link + "/" + (tok ? "#tok=" + encodeURIComponent(tok) : ""); }
   f.onload = () => { f.classList.add("on"); $("screen").classList.add("hide"); $("reload").classList.add("on"); };
 }
+// the dashboard hands its login token to this app (only from a trycloudflare link), so you log in once
+window.addEventListener("message", (ev) => {
+  if (!OK_LINK.test(ev.origin) || !ev.data || typeof ev.data.ngToken !== "string") return;
+  try { localStorage.setItem("ngTok", ev.data.ngToken); } catch (e) { /* ignore */ }
+});
 $("reload").onclick = () => { const f = $("dash"); f.classList.remove("on"); f.dataset.src = ""; start(); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) latestLink(topic() || "").then((u) => { if (u && u !== $("dash").dataset.src) start(); }).catch(() => {}); });
 start();
