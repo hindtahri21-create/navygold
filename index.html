@@ -65,8 +65,12 @@ function topic() {
 }
 function say(html, extra) { $("msg").innerHTML = html; $("extra").innerHTML = extra || ""; $("screen").classList.remove("hide"); }
 
+function timed(url, opts, ms) {
+  const c = new AbortController(); const id = setTimeout(() => c.abort(), ms);
+  return fetch(url, { ...opts, signal: c.signal }).finally(() => clearTimeout(id));
+}
 async function latestLink(t) {
-  const r = await fetch(`${NTFY}/${encodeURIComponent(t)}-link/json?poll=1&since=24h`, { cache: "no-store" });
+  const r = await timed(`${NTFY}/${encodeURIComponent(t)}-link/json?poll=1&since=24h`, { cache: "no-store" }, 10000);
   if (!r.ok) throw new Error("ntfy " + r.status);
   const lines = (await r.text()).trim().split("\n").filter(Boolean);
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -75,8 +79,9 @@ async function latestLink(t) {
   return null;
 }
 async function alive(u) {
-  try { await fetch(u + "/api/state?ping=" + Date.now(), { mode: "no-cors", cache: "no-store" }); return true; } catch (e) { return false; }
+  try { await timed(u + "/?ping=" + Date.now(), { mode: "no-cors", cache: "no-store" }, 8000); return true; } catch (e) { return false; }
 }
+let tries = 0, retryT = 0;
 async function start() {
   const t = topic();
   if (!t) {
@@ -94,9 +99,13 @@ async function start() {
     $("retry").onclick = start; return;
   }
   if (!(await alive(link))) {
-    say("Your bot is <b>offline</b> or restarting.<br>A restart gives a new link: wait 30 seconds.", `<button id="retry">Try again</button>`);
-    $("retry").onclick = start; setTimeout(start, 30000); return;
+    tries += 1;
+    say(tries < 4 ? `<span class="dots">Your bot is starting up</span><br><small>a new link needs about a minute after a restart</small>`
+                  : "Your bot is <b>offline</b>.<br>Is the PC on and NAVY GOLD running?", `<button id="retry">Try again</button>`);
+    $("retry").onclick = () => { tries = 0; start(); };
+    clearTimeout(retryT); retryT = setTimeout(start, 10000); return;
   }
+  tries = 0;
   try { localStorage.setItem("ngLink", link); } catch (e) { /* ignore */ }
   const f = $("dash");
   let tok = null; try { tok = localStorage.getItem("ngTok"); } catch (e) { /* ignore */ }
